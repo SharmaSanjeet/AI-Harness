@@ -1,0 +1,39 @@
+# FraudLens — single-node production stack: app + optional TLS nginx.
+# Usage (from the deploy/ directory):
+#   cp .env.production.example .env   # then review the values
+#   docker compose up -d --build
+#   curl http://localhost:${APP_PORT:-8084}/health
+# TLS termination via the bundled nginx: docker compose --profile tls up -d
+
+name: fraudlens
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    environment:
+      FRAUD_DB_PATH: /data/fraud.db
+      REVIEW_THRESHOLD: ${REVIEW_THRESHOLD:-0.60}
+      DECLINE_THRESHOLD: ${DECLINE_THRESHOLD:-0.85}
+      ENABLE_ADMIN_RESET: "false"
+    volumes:
+      - frauddata:/data
+    ports:
+      - "${APP_PORT:-8084}:8084"
+
+  nginx:
+    image: nginx:1.27-alpine
+    profiles: ["tls"]
+    restart: unless-stopped
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+    depends_on:
+      - app
+
+volumes:
+  frauddata:

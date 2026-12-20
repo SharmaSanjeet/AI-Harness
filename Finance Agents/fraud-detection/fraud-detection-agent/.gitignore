@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+fraud.db
+fraud.db-wal
+fraud.db-shm
+data/
+model/

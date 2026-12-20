@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+fraud.db*
+data/
+model/
+docs/
+deploy/certs/
+*.md
+.git/

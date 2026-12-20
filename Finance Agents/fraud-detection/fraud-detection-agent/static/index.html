@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FraudLens — Transaction Fraud Detection Agent</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M16 6l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V9l8-3z' stroke='white' stroke-width='2.4' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M12.5 15.5l2.6 2.6 4.6-5' stroke='white' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f4f5fa;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --faint: #94a3b8;
+    --line: #e2e8f0;
+    --accent: #4f46e5;
+    --accent2: #7c3aed;
+    --green: #10b981;
+    --amber: #d97706;
+    --red: #ef4444;
+    --radius: 16px;
+    --shadow: 0 1px 2px rgba(15,23,42,.05), 0 4px 16px rgba(15,23,42,.06);
+    --shadow-lg: 0 2px 4px rgba(15,23,42,.05), 0 12px 32px rgba(15,23,42,.10);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background:
+      radial-gradient(1200px 420px at 85% -12%, rgba(124,58,237,.09), transparent 60%),
+      radial-gradient(900px 380px at 0% -10%, rgba(79,70,229,.10), transparent 55%),
+      var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+
+  /* ---------- header ---------- */
+  header {
+    max-width: 1180px; margin: 0 auto; padding: 26px 24px 6px;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .logo {
+    width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    box-shadow: 0 6px 16px rgba(79,70,229,.35);
+  }
+  .logo svg { width: 24px; height: 24px; stroke: #fff; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .brand h1 { font-size: 21px; font-weight: 750; letter-spacing: -.02em; }
+  .brand p { font-size: 13px; color: var(--muted); }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge {
+    font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 999px;
+    border: 1px solid var(--line); background: #fff; color: var(--muted);
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .badge svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .badge.hitl { color: #4338ca; border-color: #c7d2fe; background: #eef2ff; }
+  .badge.safe { color: #b45309; border-color: #fde68a; background: #fffbeb; }
+  .badge.audit { color: #047857; border-color: #a7f3d0; background: #ecfdf5; }
+  .hdr-actions { display: flex; gap: 8px; }
+  .ghost-btn {
+    font-size: 12.5px; font-weight: 600; padding: 8px 14px; border-radius: 10px;
+    border: 1px solid var(--line); background: #fff; color: #334155; cursor: pointer;
+    transition: background .12s, transform .12s;
+  }
+  .ghost-btn:hover { background: #f1f5f9; transform: translateY(-1px); }
+
+  /* ---------- layout ---------- */
+  .shell { max-width: 1180px; margin: 0 auto; padding: 0 24px 8px; }
+  .kpis {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 14px; margin-top: 16px;
+  }
+  .kpi {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 14px 16px; display: flex; align-items: center; gap: 12px;
+    animation: rise .35s ease both;
+  }
+  .kpi .k-icon {
+    width: 38px; height: 38px; border-radius: 11px; flex-shrink: 0; display: grid; place-items: center;
+  }
+  .kpi .k-icon svg { width: 18px; height: 18px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .kpi.indigo .k-icon { background: #eef2ff; color: #4f46e5; }
+  .kpi.green  .k-icon { background: #ecfdf5; color: #059669; }
+  .kpi.amber  .k-icon { background: #fffbeb; color: #d97706; }
+  .kpi.red    .k-icon { background: #fef2f2; color: #dc2626; }
+  .kpi.violet .k-icon { background: #f5f3ff; color: #7c3aed; }
+  .kpi .k-val { font-size: 22px; font-weight: 750; letter-spacing: -.02em; line-height: 1.1; }
+  .kpi .k-val.alert { color: #dc2626; }
+  .kpi .k-val.warn { color: #b45309; }
+  .kpi .k-label { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+  main {
+    display: grid; grid-template-columns: 1.75fr 1fr; gap: 18px;
+    margin-top: 18px; align-items: start;
+  }
+  .col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 20px; animation: rise .35s ease both;
+  }
+  .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .card-head h2 {
+    font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em;
+    color: var(--muted);
+  }
+  .card-head .spacer { flex: 1; }
+
+  /* ---------- score form ---------- */
+  .form-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .field label { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+  .field input, .field select {
+    width: 100%; padding: 10px 12px; font-size: 14px; border: 1.5px solid var(--line);
+    border-radius: 10px; outline: none; background: #fbfcfe; transition: border .15s, box-shadow .15s;
+  }
+  .field input:focus, .field select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79,70,229,.14); background: #fff; }
+  .score-row { display: flex; gap: 10px; margin-top: 12px; }
+  #scoreBtn {
+    padding: 11px 22px; font-size: 15px; font-weight: 600; color: #fff; border: none; border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    cursor: pointer; box-shadow: 0 4px 14px rgba(79,70,229,.35); transition: transform .12s, opacity .15s;
+    white-space: nowrap;
+  }
+  #scoreBtn:hover:not(:disabled) { transform: translateY(-1px); }
+  #scoreBtn:disabled { opacity: .6; cursor: wait; }
+  .chips { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .chips .label { font-size: 12px; color: var(--faint); }
+  .chip {
+    font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 999px;
+    background: #f1f5f9; color: #334155; border: 1px solid var(--line); cursor: pointer;
+    transition: background .12s, transform .12s;
+  }
+  .chip:hover { background: #e2e8f0; transform: translateY(-1px); }
+  .chip.risk { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+  .chip.mid  { background: #fffbeb; border-color: #fde68a; color: #b45309; }
+
+  /* ---------- report ---------- */
+  .banner {
+    display: flex; gap: 10px; align-items: flex-start; border-radius: 12px; padding: 12px 14px;
+    font-size: 13px; line-height: 1.5; margin-bottom: 14px;
+  }
+  .banner svg { width: 18px; height: 18px; flex-shrink: 0; margin-top: 1px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .banner.error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+  .banner.warn  { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+  .banner.ok    { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+
+  .score-head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 14px; }
+  .gauge-wrap { position: relative; width: 128px; height: 128px; flex-shrink: 0; }
+  .gauge-wrap svg { transform: rotate(-90deg); }
+  .gauge-track { stroke: #e2e8f0; fill: none; }
+  .gauge-arc { fill: none; stroke-linecap: round; transition: stroke-dasharray .8s ease, stroke .4s; }
+  .gauge-center { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
+  .gauge-center .g-score { font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+  .gauge-center .g-sub { font-size: 10.5px; color: var(--faint); margin-top: 3px; }
+  .score-meta { min-width: 0; }
+  .score-meta .co { font-size: 17px; font-weight: 750; letter-spacing: -.01em; }
+  .score-meta .co-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; line-height: 1.5; }
+  .pill-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .pill { font-size: 11.5px; font-weight: 700; padding: 4px 11px; border-radius: 999px; }
+  .pill.approve, .pill.ok, .pill.cleared { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+  .pill.review, .pill.pending { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+  .pill.decline, .pill.fraud { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+  .pill.neutral { background: #f1f5f9; color: #475569; border: 1px solid var(--line); }
+
+  .breakdown { margin: 6px 0 14px; display: flex; flex-direction: column; gap: 8px; }
+  .bd-row { display: grid; grid-template-columns: 150px 1fr 64px; gap: 10px; align-items: center; font-size: 12px; color: #334155; }
+  .bd-track { height: 10px; background: #eef1f6; border-radius: 999px; overflow: hidden; }
+  .bd-fill { height: 100%; border-radius: 999px; transition: width .6s ease; }
+  .bd-val { text-align: right; font-weight: 700; color: var(--ink); }
+  .bd-fill.ml { background: linear-gradient(90deg, #6366f1, #8b5cf6); }
+  .bd-fill.rules { background: linear-gradient(90deg, #f59e0b, #f97316); }
+  .bd-fill.risk { background: linear-gradient(90deg, #4f46e5, #7c3aed); }
+
+  .rule-chip {
+    display: inline-flex; flex-direction: column; gap: 1px; font-size: 11.5px; font-weight: 700;
+    padding: 6px 10px; border-radius: 10px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c;
+    margin: 2px 6px 2px 0; max-width: 100%;
+  }
+  .rule-chip small { font-weight: 500; color: #9f1239; font-size: 10.5px; }
+  .rule-chip.ok { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+  .rule-chip.ok small { color: #065f46; }
+
+  .contrib-row { display: grid; grid-template-columns: 190px 1fr 70px; gap: 10px; align-items: center; padding: 3px 0; font-size: 12.5px; }
+  .contrib-name { color: #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .contrib-track { position: relative; height: 12px; background: #f1f5f9; border-radius: 6px; }
+  .contrib-track::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: #cbd5e1; }
+  .contrib-bar { position: absolute; top: 2px; bottom: 2px; border-radius: 4px; transition: all .5s ease; }
+  .contrib-bar.up { background: #ef4444; left: 50%; }
+  .contrib-bar.down { background: #10b981; right: 50%; }
+  .contrib-val { text-align: right; font-weight: 700; }
+  .contrib-val.up { color: #b91c1c; }
+  .contrib-val.down { color: #047857; }
+
+  .reasons { margin-top: 10px; padding: 10px 12px; background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; }
+  .reasons li { font-size: 12.5px; color: #334155; line-height: 1.6; margin-left: 16px; }
+
+  .feat-table td:first-child { font-weight: 600; white-space: nowrap; }
+  .feat-table td:last-child { color: var(--muted); }
+
+  /* ---------- pipeline rail ---------- */
+  .step { display: flex; gap: 12px; position: relative; padding-bottom: 14px; }
+  .step:last-child { padding-bottom: 2px; }
+  .rail { display: flex; flex-direction: column; align-items: center; width: 26px; flex-shrink: 0; }
+  .dot {
+    width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 11px; font-weight: 700; flex-shrink: 0; background: #e2e8f0; color: #64748b;
+  }
+  .bar { width: 2px; flex: 1; background: var(--line); margin-top: 4px; }
+  .step:last-child .bar { display: none; }
+  .step.done  .dot { background: #eef2ff; color: #4f46e5; }
+  .step.warn  .dot { background: #fffbeb; color: #d97706; }
+  .step.error .dot { background: #fef2f2; color: #dc2626; }
+  .step.done  .bar { background: #c7d2fe; }
+  .step-body { min-width: 0; flex: 1; }
+  .step-title { font-size: 13px; font-weight: 700; }
+  .step-sub { font-size: 12px; color: var(--faint); margin-top: 1px; }
+  .step-detail {
+    margin-top: 6px; background: #f8fafc; border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 10px; font-size: 12px; color: #334155; overflow-x: auto;
+  }
+
+  /* ---------- queue / lists ---------- */
+  .q-item { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+  .q-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .q-amt { font-size: 15px; font-weight: 750; }
+  .q-meta { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .q-note { width: 100%; padding: 8px 10px; font-size: 12.5px; border: 1.5px solid var(--line); border-radius: 9px; outline: none; margin: 8px 0; background: #fbfcfe; }
+  .q-note:focus { border-color: var(--accent); background: #fff; }
+  .q-actions { display: flex; gap: 8px; }
+  .btn-approve, .btn-decline {
+    flex: 1; padding: 9px 0; font-size: 12.5px; font-weight: 700; border-radius: 9px;
+    border: 1px solid transparent; cursor: pointer; transition: transform .12s, opacity .15s;
+  }
+  .btn-approve { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+  .btn-decline { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+  .btn-approve:hover, .btn-decline:hover { transform: translateY(-1px); }
+  .btn-approve:disabled, .btn-decline:disabled { opacity: .5; cursor: wait; transform: none; }
+  .analyst-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .analyst-row input {
+    flex: 1; padding: 9px 12px; font-size: 13px; border: 1.5px solid var(--line);
+    border-radius: 10px; outline: none; background: #fbfcfe;
+  }
+  .analyst-row input:focus { border-color: var(--accent); background: #fff; }
+  .empty { font-size: 12.5px; color: var(--faint); text-align: center; padding: 18px 0; }
+
+  /* ---------- tables ---------- */
+  table { width: 100%; border-collapse: collapse; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { font-size: 13px; padding: 9px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+
+  .audit-row { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid #f1f5f9; align-items: baseline; flex-wrap: wrap; }
+  .audit-row:last-child { border-bottom: none; }
+  .audit-when { font-size: 11px; color: var(--faint); white-space: nowrap; width: 118px; flex-shrink: 0; }
+  .audit-actor { font-size: 12.5px; font-weight: 700; }
+  .audit-action { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  .audit-action.auto { background: #eef2ff; color: #4338ca; }
+  .audit-action.human { background: #f5f3ff; color: #6d28d9; }
+  .audit-action.sys { background: #f1f5f9; color: #475569; }
+  .audit-flow { font-size: 12px; color: #334155; }
+  .audit-note { font-size: 12px; color: var(--faint); font-style: italic; }
+
+  .imp-row { display: grid; grid-template-columns: 170px 1fr 52px; gap: 8px; align-items: center; font-size: 12px; color: #334155; padding: 3px 0; }
+  .imp-track { height: 9px; background: #eef1f6; border-radius: 999px; overflow: hidden; }
+  .imp-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 999px; transition: width .5s ease; }
+  .imp-val { text-align: right; font-weight: 700; }
+
+  .metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+  .metric-cell { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; text-align: center; }
+  .metric-cell .m-val { font-size: 18px; font-weight: 750; }
+  .metric-cell .m-label { font-size: 10.5px; color: var(--faint); margin-top: 2px; }
+
+  footer {
+    max-width: 1180px; margin: 0 auto; padding: 26px 24px 30px;
+    font-size: 12.5px; color: var(--muted); line-height: 1.7;
+    border-top: 1px solid var(--line); margin-top: 10px;
+  }
+  footer a { color: var(--accent); text-decoration: none; font-weight: 600; }
+  footer a:hover { text-decoration: underline; }
+
+  /* ---------- toast ---------- */
+  .toasts { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 8px; z-index: 50; }
+  .toast {
+    background: #0f172a; color: #f8fafc; font-size: 13px; padding: 11px 16px;
+    border-radius: 12px; box-shadow: var(--shadow-lg); max-width: 420px;
+    animation: rise .25s ease both;
+  }
+  .toast.success { background: #065f46; }
+  .toast.error { background: #991b1b; }
+
+  .json-out { max-height: 260px; overflow: auto; background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: 12px; }
+  .json-out pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.55; white-space: pre-wrap; word-break: break-all; }
+
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    .form-grid { grid-template-columns: repeat(2, 1fr); }
+    .bd-row, .contrib-row, .imp-row { grid-template-columns: 110px 1fr 56px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">
+      <svg viewBox="0 0 24 24"><path d="M12 3l7 2.5V11c0 4.5-3 8-7 9.5C8 19 5 15.5 5 11V5.5L12 3z"/><path d="M9.2 11.6l2.1 2.1 3.7-4"/></svg>
+    </div>
+    <div>
+      <h1>FraudLens</h1>
+      <p>Transaction Fraud Detection Agent — rules + ML, explained and reviewed</p>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:10px;align-items:flex-end;">
+    <div class="badges">
+      <span class="badge"><span class="pulse-dot" style="width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 1.6s infinite;"></span> engine live</span>
+      <span class="badge hitl">human-in-the-loop review</span>
+      <span class="badge safe">fail-safe → review</span>
+      <span class="badge audit">append-only audit</span>
+    </div>
+    <div class="hdr-actions">
+      <button class="ghost-btn" id="refreshBtn">Refresh</button>
+      <button class="ghost-btn" id="resetBtn">Reset demo</button>
+    </div>
+  </div>
+</header>
+
+<div class="shell">
+  <div class="kpis">
+    <div class="kpi indigo"><div class="k-icon"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></div><div><div class="k-val num" id="kTotal">—</div><div class="k-label">Transactions scored</div></div></div>
+    <div class="kpi green"><div class="k-icon"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></div><div><div class="k-val num" id="kApprove">—</div><div class="k-label">Approval rate</div></div></div>
+    <div class="kpi amber"><div class="k-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg></div><div><div class="k-val num warn" id="kQueue">—</div><div class="k-label">Awaiting review</div></div></div>
+    <div class="kpi red"><div class="k-icon"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></div><div><div class="k-val num alert" id="kDecline">—</div><div class="k-label">Declined</div></div></div>
+    <div class="kpi violet"><div class="k-icon"><svg viewBox="0 0 24 24"><path d="M12 3l7 2.5V11c0 4.5-3 8-7 9.5C8 19 5 15.5 5 11V5.5L12 3z"/></svg></div><div><div class="k-val num" id="kFraud">—</div><div class="k-label">Confirmed fraud (analyst)</div></div></div>
+    <div class="kpi indigo"><div class="k-icon"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 15l5-4 4 2 7-6"/></svg></div><div><div class="k-val num" id="kAuc">—</div><div class="k-label">Model AUC (test)</div></div></div>
+  </div>
+
+  <main>
+    <!-- ============ left column ============ -->
+    <div class="col">
+      <section class="card">
+        <div class="card-head"><h2>Score a transaction</h2><span class="spacer"></span><span class="mono" style="color:var(--faint);" id="tsHint"></span></div>
+        <div class="form-grid">
+          <div class="field"><label>Amount (USD)</label><input id="fAmount" type="number" min="0.01" step="0.01" value="64.20"></div>
+          <div class="field"><label>Merchant category (MCC)</label>
+            <select id="fMcc">
+              <option value="5311">5311 · Department store</option>
+              <option value="5732">5732 · Electronics</option>
+              <option value="4812">4812 · Telecom</option>
+              <option value="5812" selected>5812 · Restaurant</option>
+              <option value="5999">5999 · Generic / telemarketing</option>
+            </select>
+          </div>
+          <div class="field"><label>Country</label>
+            <select id="fCountry">
+              <option value="US" selected>US</option><option value="GB">GB</option>
+              <option value="DE">DE</option><option value="IN">IN</option><option value="BR">BR</option>
+            </select>
+          </div>
+          <div class="field"><label>Device</label>
+            <select id="fDevice">
+              <option value="ios" selected>iOS</option><option value="android">Android</option><option value="web">Web</option>
+            </select>
+          </div>
+        </div>
+        <div class="score-row">
+          <button id="scoreBtn">Score transaction</button>
+          <span style="font-size:12px;color:var(--faint);align-self:center;" id="userIdHint"></span>
+        </div>
+        <div class="chips">
+          <span class="label">Scenarios:</span>
+          <button class="chip" data-sc="clean">Clean purchase</button>
+          <button class="chip mid" data-sc="burst">Card-testing burst</button>
+          <button class="chip risk" data-sc="geohop">Geo-hop takeover</button>
+          <button class="chip risk" data-sc="night">Night raid</button>
+          <button class="chip risk" data-sc="takeover">Account-takeover cash-out</button>
+        </div>
+      </section>
+
+      <section class="card" id="reportCard" hidden>
+        <div class="card-head"><h2>Decision report</h2><span class="spacer"></span>
+          <button class="ghost-btn" id="copyJsonBtn">Copy JSON</button>
+        </div>
+        <div id="decisionBanner"></div>
+        <div class="score-head">
+          <div class="gauge-wrap">
+            <svg width="128" height="128" viewBox="0 0 128 128">
+              <circle class="gauge-track" cx="64" cy="64" r="54" stroke-width="12"/>
+              <circle class="gauge-arc" id="gaugeArc" cx="64" cy="64" r="54" stroke-width="12"
+                      stroke-dasharray="339.3" stroke-dashoffset="339.3"/>
+            </svg>
+            <div class="gauge-center"><div><div class="g-score num" id="gScore">—</div><div class="g-sub">unified risk</div></div></div>
+          </div>
+          <div class="score-meta">
+            <div class="co" id="rTx">—</div>
+            <div class="co-sub" id="rTxMeta">—</div>
+            <div class="pill-row" id="rPills"></div>
+          </div>
+        </div>
+        <div class="breakdown" id="breakdown"></div>
+        <div id="ruleHits"></div>
+        <div id="contribSection" style="margin-top:12px;">
+          <h2 style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px;">Top ML feature contributions</h2>
+          <div id="contribs"></div>
+        </div>
+        <ul class="reasons" id="reasons"></ul>
+        <details style="margin-top:12px;">
+          <summary style="font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer;">Engineered features sent to the model</summary>
+          <table class="feat-table" id="featTable" style="margin-top:8px;"></table>
+        </details>
+        <details style="margin-top:10px;">
+          <summary style="font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer;">Raw response JSON</summary>
+          <div class="json-out" style="margin-top:8px;"><pre id="rawJson"></pre></div>
+        </details>
+      </section>
+
+      <section class="card" id="pipelineCard" hidden>
+        <div class="card-head"><h2>Scoring pipeline trace</h2></div>
+        <div id="pipeline"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Recent decisions</h2><span class="spacer"></span><span class="mono" style="color:var(--faint);">latest first</span></div>
+        <table id="recentTable">
+          <thead><tr><th>Tx</th><th>Amount</th><th>Geo / device</th><th>User</th><th>Risk</th><th>Decision</th><th>Status</th><th>When</th></tr></thead>
+          <tbody id="recentBody"></tbody>
+        </table>
+      </section>
+    </div>
+
+    <!-- ============ right column ============ -->
+    <div class="col">
+      <section class="card">
+        <div class="card-head"><h2>Review queue</h2><span class="spacer"></span><span class="pill review" id="queueCount">0</span></div>
+        <div class="analyst-row">
+          <input id="analystInput" placeholder="Analyst identity, e.g. j.doe@bank.com" value="j.doe@bank.com">
+        </div>
+        <div id="queueList"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Audit trail</h2><span class="spacer"></span><span class="mono" style="color:var(--faint);">append-only</span></div>
+        <div id="auditList"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Model card</h2><span class="spacer"></span><span class="mono" style="color:var(--faint);" id="trainedAt"></span></div>
+        <div class="metric-grid" id="metricGrid"></div>
+        <div class="mono" style="color:var(--faint);margin-bottom:10px;" id="policyLine"></div>
+        <h2 style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px;">Feature importance (|coef| share)</h2>
+        <div id="importance"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Rule engine</h2><span class="spacer"></span><span class="mono" style="color:var(--faint);">8 deterministic rules</span></div>
+        <div id="ruleCatalog" style="font-size:12.5px;color:#334155;line-height:1.9;"></div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<footer>
+  <b>FraudLens — Transaction Fraud Detection Agent.</b> Unified rules+ML risk scoring with per-feature explanations,
+  a human-in-the-loop review workflow and an append-only audit log. Scoring is deterministic and fully local —
+  no LLM, no external calls; the fail-safe path holds traffic for review instead of auto-approving on failure.<br>
+  Built by <b>Sanjeet Sharma</b> (CISSP) ·
+  <a href="https://www.linkedin.com/in/sanjeet-sharma-cissp-17b68570/" target="_blank" rel="noopener">LinkedIn</a> ·
+  <a href="https://github.com/SharmaSanjeet" target="_blank" rel="noopener">GitHub</a> · MIT License
+</footer>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = (v) => "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const RISK_COLORS = { APPROVE: "#10b981", REVIEW: "#d97706", DECLINE: "#ef4444" };
+
+function toast(msg, kind = "info") {
+  const el = document.createElement("div");
+  el.className = `toast ${kind}`;
+  el.textContent = msg;
+  $("toasts").appendChild(el);
+  setTimeout(() => el.remove(), 5200);
+}
+function ago(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);  // server ISO strings carry a +00:00 offset — Date parses them
+  if (isNaN(d.getTime())) return "—";
+  const s = Math.max(0, (Date.now() - d.getTime()) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + "m ago";
+  if (s < 86400) return Math.floor(s / 3600) + "h ago";
+  return Math.floor(s / 86400) + "d ago";
+}
+const clock = (iso) => iso ? iso.replace("T", " ").slice(0, 16) + " UTC" : "—";
+const decisionPill = (d) => {
+  const cls = d === "APPROVE" ? "approve" : d === "REVIEW" ? "review" : "decline";
+  return `<span class="pill ${cls}">${esc(d)}</span>`;
+};
+const statusPill = (s) => {
+  const map = {
+    FINAL_APPROVED: ["cleared", "auto-approved"],
+    OVERRIDDEN_APPROVED: ["cleared", "cleared by analyst"],
+    FINAL_DECLINED: ["fraud", "auto-declined"],
+    OVERRIDDEN_DECLINED: ["fraud", "fraud confirmed"],
+    PENDING_FINAL: ["pending", "awaiting review"],
+  };
+  const [cls, label] = map[s] || ["neutral", s];
+  return `<span class="pill ${cls}">${esc(label)}</span>`;
+};
+
+/* ---------- KPIs / lists ---------- */
+
+async function loadStats() {
+  try {
+    const s = await (await fetch("/stats")).json();
+    $("kTotal").textContent = s.total;
+    $("kApprove").textContent = s.approval_rate == null ? "—" : (s.approval_rate * 100).toFixed(0) + "%";
+    $("kQueue").textContent = s.pending;
+    $("kDecline").textContent = s.declined;
+    $("kFraud").textContent = s.confirmed_fraud;
+    $("kAuc").textContent = s.model_auc == null ? "—" : s.model_auc;
+    $("queueCount").textContent = s.pending;
+  } catch { toast("Stats unavailable", "error"); }
+}
+
+function ruleChips(hits, okStyle = false) {
+  if (!hits || !hits.length) return `<span style="font-size:12px;color:var(--faint);">no rule hits</span>`;
+  return hits.map((h) =>
+    `<span class="rule-chip ${okStyle ? "ok" : ""}">${esc(h.rule)} · w${Number(h.weight).toFixed(2)}<small>${esc(h.evidence || h.reason || "")}</small></span>`
+  ).join("");
+}
+
+async function loadQueue() {
+  try {
+    const { items } = await (await fetch("/queue?limit=20")).json();
+    $("queueList").innerHTML = items.length ? items.map((t) => `
+      <div class="q-item" data-tx="${esc(t.tx_id)}">
+        <div class="q-top">
+          <span class="q-amt num">${money(t.amount)}</span>
+          ${decisionPill(t.decision)}
+          <span class="pill neutral num">risk ${t.risk_score ?? "—"}</span>
+          <span class="spacer" style="flex:1"></span>
+          <span class="mono" style="color:var(--faint);">#${esc(t.tx_id)}</span>
+        </div>
+        <div class="q-meta">user ${esc(t.user_id)} · ${esc(t.country)} · ${esc(t.device)} · MCC ${esc(t.mcc)} ·
+          ML ${t.ml_prob ?? "—"} / rules ${t.rule_score ?? "—"} · ${ago(t.scored_at)}</div>
+        <div>${ruleChips(t.rule_hits)}</div>
+        <input class="q-note" placeholder="Review note (recommended on overrides)" data-note>
+        <div class="q-actions">
+          <button class="btn-approve" data-decide="APPROVE">Approve (override)</button>
+          <button class="btn-decline" data-decide="DECLINE">Decline (confirm fraud)</button>
+        </div>
+      </div>`).join("")
+      : `<div class="empty">Queue clear — no transactions awaiting review.</div>`;
+  } catch { toast("Queue unavailable", "error"); }
+}
+
+async function loadRecent() {
+  try {
+    const { items } = await (await fetch("/tx/recent?limit=12")).json();
+    $("recentBody").innerHTML = items.length ? items.map((t) => `
+      <tr>
+        <td class="mono" style="color:var(--faint);">#${esc(String(t.tx_id).slice(-6))}</td>
+        <td class="num" style="font-weight:600;">${money(t.amount)}</td>
+        <td>${esc(t.country)} · ${esc(t.device)}</td>
+        <td class="num">${esc(t.user_id)}</td>
+        <td class="num" style="font-weight:700;">${t.risk_score ?? "—"}</td>
+        <td>${decisionPill(t.decision)}</td>
+        <td>${statusPill(t.status)}</td>
+        <td style="color:var(--faint);white-space:nowrap;">${ago(t.scored_at)}</td>
+      </tr>`).join("")
+      : `<tr><td colspan="8" class="empty">Nothing scored yet.</td></tr>`;
+  } catch { toast("Recent decisions unavailable", "error"); }
+}
+
+async function loadAudit() {
+  try {
+    const { items } = await (await fetch("/audit?limit=25")).json();
+    $("auditList").innerHTML = items.length ? items.map((e) => {
+      const actionCls = e.action === "ANALYST_OVERRIDE" ? "human" : e.action === "SYSTEM_RESET" ? "sys" : "auto";
+      const flow = e.decision_after
+        ? (e.decision_before ? `${esc(e.decision_before)} → <b>${esc(e.decision_after)}</b>`
+                             : `→ <b>${esc(e.decision_after)}</b>`)
+        : "";
+      return `<div class="audit-row">
+        <span class="audit-when mono">${clock(e.at)}</span>
+        <span class="audit-action ${actionCls}">${esc(e.action.replace("_", " "))}</span>
+        <span class="audit-actor">${esc(e.actor)}</span>
+        <span class="audit-flow">#${esc(e.tx_id || "—")} ${flow}</span>
+        ${e.note ? `<span class="audit-note">“${esc(e.note)}”</span>` : ""}
+      </div>`;
+    }).join("") : `<div class="empty">Audit log is empty.</div>`;
+  } catch { toast("Audit trail unavailable", "error"); }
+}
+
+async function loadModel() {
+  try {
+    const m = await (await fetch("/model")).json();
+    const met = m.metrics || {};
+    $("trainedAt").textContent = met.trained_at ? "trained " + met.trained_at.replace("T", " ") : "";
+    const cells = [
+      [met.auc_test ?? "—", "ROC AUC (test)"],
+      [met.pr_auc_test ?? "—", "PR AUC (test)"],
+      [met.flagged_recall ?? "—", "fraud recall @ review"],
+      [met.flagged_precision ?? "—", "flag precision @ review"],
+      [Number(met.fraud_rate_train * 100 || 0).toFixed(1) + "%", "fraud rate (train)"],
+      [`${met.n_train ?? "—"} / ${met.n_test ?? "—"}`, "train / test rows"],
+    ];
+    $("metricGrid").innerHTML = cells.map(([v, l]) =>
+      `<div class="metric-cell"><div class="m-val num">${esc(v)}</div><div class="m-label">${esc(l)}</div></div>`).join("");
+    $("policyLine").textContent = m.policy;
+    const imp = (met.feature_importance || []).slice(0, 8);
+    $("importance").innerHTML = imp.map((f) =>
+      `<div class="imp-row"><span class="contrib-name">${esc(f.feature)}</span>
+        <div class="imp-track"><div class="imp-fill" style="width:${(f.importance * 100).toFixed(1)}%"></div></div>
+        <span class="imp-val num">${(f.importance * 100).toFixed(1)}%</span></div>`).join("") ||
+      `<div class="empty">Importance unavailable.</div>`;
+    $("ruleCatalog").innerHTML = (m.rules || []).map((r) =>
+      `<div><b>${esc(r.rule)}</b> — ${esc(r.description)}</div>`).join("");
+  } catch { toast("Model card unavailable", "error"); }
+}
+
+function loadAll() { loadStats(); loadQueue(); loadRecent(); loadAudit(); loadModel(); }
+
+/* ---------- scoring ---------- */
+
+let lastData = null;
+let userSeq = 0;
+let txSeq = 0;
+// ids must be unique across page loads even under virtualized time (Date.now repeats),
+// so salt them with a real-RNG base instead of the clock
+const loadSalt = Math.floor(Math.random() * 900000) + 100000;
+const tid = () => loadSalt * 100000 + txSeq++;
+const uid = () => loadSalt * 100 + userSeq++;
+
+function renderReport(d, lastTx) {
+  lastData = d;
+  $("reportCard").hidden = false;
+  $("pipelineCard").hidden = false;
+
+  const b = $("decisionBanner");
+  const fb = d.fallback;
+  const cls = d.decision === "APPROVE" ? "ok" : d.decision === "REVIEW" ? "warn" : "error";
+  const icon = d.decision === "APPROVE"
+    ? '<svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>'
+    : d.decision === "REVIEW"
+      ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const blurb = fb
+    ? "The scoring engine degraded and the fail-safe kicked in — held for manual review. The system never auto-approves on failure."
+    : d.decision === "APPROVE" ? "Unified risk below the review threshold — auto-approved."
+    : d.decision === "REVIEW" ? "Unified risk in the review band — queued for an analyst override."
+    : "Unified risk above the decline threshold — auto-declined.";
+  b.innerHTML = `<div class="banner ${cls}">${icon}<div><b>${esc(d.decision)}</b> — ${blurb}</div></div>`;
+
+  const risk = d.risk_score;
+  const arc = document.getElementById("gaugeArc");
+  const circ = 2 * Math.PI * 54;
+  arc.setAttribute("stroke-dasharray", circ.toFixed(1));
+  arc.setAttribute("stroke-dashoffset", (risk == null ? circ : circ * (1 - risk)).toFixed(1));
+  arc.setAttribute("stroke", RISK_COLORS[d.decision] || "#4f46e5");
+  $("gScore").textContent = risk == null ? "—" : risk.toFixed(2);
+  $("gScore").style.color = risk == null ? "var(--faint)" : RISK_COLORS[d.decision];
+
+  $("rTx").textContent = `Transaction #${d.tx_id}`;
+  $("rTxMeta").textContent = lastTx
+    ? `${money(lastTx.amount)} · MCC ${lastTx.mcc} · ${lastTx.country} · ${lastTx.device} · user ${lastTx.user_id}`
+    : `user ${d.user_id ?? "—"}`;
+  $("rTxMeta").textContent += ` · thresholds ${d.thresholds?.review} (review) / ${d.thresholds?.decline} (decline)`;
+  $("rPills").innerHTML =
+    decisionPill(d.decision) +
+    `<span class="pill neutral">ML ${(d.ml?.prob ?? "—")}</span>` +
+    `<span class="pill neutral">rules ${d.rule_score ?? "—"}</span>` +
+    `<span class="pill ${d.idempotent_replay ? "review" : "ok"}">${d.idempotent_replay ? "idempotent replay" : "fresh score"}</span>`;
+
+  // unified-score breakdown
+  const mlC = d.ml?.prob != null ? 0.6 * d.ml.prob : null;
+  const ruC = d.rule_score != null ? 0.4 * d.rule_score : null;
+  const rows = [
+    ["ML contribution (0.6 × p)", mlC, "ml"],
+    ["Rules contribution (0.4 × score)", ruC, "rules"],
+    ["Unified risk score", risk, "risk"],
+  ];
+  $("breakdown").innerHTML = rows.map(([label, v, kind]) => `
+    <div class="bd-row"><span>${esc(label)}</span>
+      <div class="bd-track"><div class="bd-fill ${kind}" style="width:${v == null ? 0 : (v * 100).toFixed(1)}%;${kind === "risk" ? "background:" + (RISK_COLORS[d.decision] || "#4f46e5") : ""}"></div></div>
+      <span class="bd-val num">${v == null ? "—" : v.toFixed(3)}</span></div>`).join("");
+
+  $("ruleHits").innerHTML = d.rule_hits?.length
+    ? `<h2 style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px;">Rule hits</h2>${ruleChips(d.rule_hits)}`
+    : "";
+
+  const contribs = d.ml?.top_contributions || [];
+  const maxAbs = Math.max(0.01, ...contribs.map((c) => Math.abs(c.value)));
+  $("contribSection").hidden = !contribs.length;
+  $("contribs").innerHTML = contribs.map((c) => {
+    const w = (Math.abs(c.value) / maxAbs * 50).toFixed(1);
+    return `<div class="contrib-row">
+      <span class="contrib-name">${esc(c.label)}</span>
+      <div class="contrib-track"><div class="contrib-bar ${c.direction}" style="width:${w}%"></div></div>
+      <span class="contrib-val ${c.direction} num">${c.value >= 0 ? "+" : ""}${c.value.toFixed(2)}</span></div>`;
+  }).join("");
+
+  $("reasons").innerHTML = (d.reasons || []).map((r) => `<li>${esc(r)}</li>`).join("");
+
+  const LABELS = {
+    log_amt: "Amount (log)", mcc_5999: "Generic merchant", is_web: "Web channel",
+    is_night: "Night hours", cnt_1h: "Tx in prior hour", sum_1h: "Spend prior hour",
+    cnt_24h: "Tx in prior 24h", country_change: "Country changed",
+    device_change: "New device", secs_since_prev: "Secs since prev tx",
+    amt_vs_median: "Amount vs. typical",
+  };
+  const feats = d.features || {};
+  $("featTable").innerHTML = "<tbody>" + Object.keys(LABELS).map((k) =>
+    feats[k] !== undefined
+      ? `<tr><td>${LABELS[k]}</td><td class="num">${typeof feats[k] === "number" ? (Number.isInteger(feats[k]) ? feats[k] : feats[k].toFixed(3)) : esc(feats[k])}</td></tr>`
+      : "").join("") + "</tbody>";
+
+  $("rawJson").textContent = JSON.stringify(d, null, 2);
+  renderPipeline(d);
+}
+
+function renderPipeline(d) {
+  const f = d.features || {};
+  const hist = (f.cnt_24h || 0) > 0 ? `${Math.round(f.cnt_24h)} tx in prior 24h` : "no prior history";
+  const steps = [
+    { t: "Feature engineering", s: `velocity + behavioral features — ${hist}`,
+      detail: Object.keys(f).length ? JSON.stringify(f) : "unavailable (fail-safe)" },
+    { t: "Rules engine", s: d.rule_hits?.length
+        ? `${d.rule_hits.length} hit(s): ${d.rule_hits.map((h) => h.rule).join(", ")} → score ${d.rule_score}`
+        : "no hits → rule score 0", ok: true },
+    { t: "ML model", s: d.ml?.prob != null ? `logistic-regression fraud probability ${d.ml.prob}` : "skipped (fail-safe)" },
+    { t: "Unified score", s: d.policy, ok: true },
+    { t: "Decision", s: `${d.decision}${d.fallback ? " (fail-safe)" : ""} — status ${d.status || "—"}`,
+      cls: d.decision === "APPROVE" ? "done" : d.decision === "REVIEW" ? "warn" : "error" },
+  ];
+  $("pipeline").innerHTML = steps.map((st, i) => `
+    <div class="step ${st.cls || "done"}">
+      <div class="rail"><div class="dot">${i + 1}</div><div class="bar"></div></div>
+      <div class="step-body"><div class="step-title">${esc(st.t)}</div>
+        <div class="step-sub">${esc(st.s)}</div>
+        ${st.detail ? `<div class="step-detail mono">${esc(st.detail)}</div>` : ""}
+      </div>
+    </div>`).join("");
+}
+
+async function postScore(tx) {
+  const res = await fetch("/score", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(tx),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || "score failed");
+  return data;
+}
+
+async function runScenario(name) {
+  const btn = $("scoreBtn");
+  btn.disabled = true;
+  const now = () => Math.floor(Date.now() / 1000);
+  const nightTs = (h, m) => {
+    const n = new Date();
+    let c = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), h, m, 0));
+    if (c >= n) c = new Date(c.getTime() - 86400000);
+    return Math.floor(c.getTime() / 1000);
+  };
+  const seq = [];
+  if (name === "manual") {
+    seq.push({ tx_id: tid(), user_id: uid(),
+               amount: parseFloat($("fAmount").value) || 0.01,
+               mcc: parseInt($("fMcc").value, 10),
+               country: $("fCountry").value, device: $("fDevice").value, ts: now() });
+  } else if (name === "clean") {
+    seq.push({ tx_id: tid(), user_id: uid(), amount: 64.20, mcc: 5812, country: "US", device: "ios", ts: now() });
+  } else if (name === "burst") {
+    const u = uid(); const t0 = now() - 50 * 60;
+    [[1.99, 5311], [3.49, 5732], [7.25, 5999], [2.10, 5311], [8.80, 5732]].forEach(([a, mcc], i) =>
+      seq.push({ tx_id: tid(), user_id: u, amount: a, mcc, country: "US", device: "web", ts: t0 + i * 60 }));
+    seq.push({ tx_id: tid(), user_id: u, amount: 489.99, mcc: 5732, country: "US", device: "web", ts: now() - 44 * 60 });
+  } else if (name === "geohop") {
+    const u = uid();
+    seq.push({ tx_id: tid(), user_id: u, amount: 95.00, mcc: 5311, country: "US", device: "ios", ts: now() - 3 * 3600 });
+    seq.push({ tx_id: tid(), user_id: u, amount: 1750.00, mcc: 5999, country: "BR", device: "web", ts: now() });
+  } else if (name === "night") {
+    seq.push({ tx_id: tid(), user_id: uid(), amount: 2480.00, mcc: 5999, country: "DE", device: "web", ts: nightTs(3, 10) });
+  } else if (name === "takeover") {
+    const u = uid();
+    seq.push({ tx_id: tid(), user_id: u, amount: 60.00, mcc: 5311, country: "US", device: "ios", ts: nightTs(3, 0) });
+    seq.push({ tx_id: tid(), user_id: u, amount: 4300.00, mcc: 5999, country: "BR", device: "web", ts: now() });
+  }
+  try {
+    let final = null;
+    for (let i = 0; i < seq.length; i++) {
+      final = await postScore(seq[i]);
+      if (seq.length > 1) toast(`scenario step ${i + 1}/${seq.length}: ${final.decision} (risk ${final.risk_score ?? "—"})`, final.decision === "APPROVE" ? "success" : "info");
+    }
+    renderReport(final, seq[seq.length - 1]);
+    toast(`Decision: ${final.decision} — risk ${final.risk_score ?? "—"}`, final.decision === "APPROVE" ? "success" : final.decision === "REVIEW" ? "info" : "error");
+    loadAll();
+  } catch (e) {
+    toast("Scoring request failed: " + e.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function submitReview(txId, decision, noteEl) {
+  const analyst = $("analystInput").value.trim() || "j.doe@bank.com";
+  try {
+    const res = await fetch("/review", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tx_id: Number(txId), analyst, decision, note: noteEl ? noteEl.value.trim() || null : null }),
+    });
+    const out = await res.json();
+    if (!res.ok || !out.ok) throw new Error(out.detail || "review failed");
+    toast(`#${txId} ${decision === "APPROVE" ? "approved" : "declined"} by ${out.analyst} — audit entry written`, "success");
+    loadAll();
+  } catch (e) {
+    toast("Override failed: " + e.message, "error");
+  }
+}
+
+/* ---------- events ---------- */
+
+$("scoreBtn").addEventListener("click", () => runScenario("manual"));
+document.querySelectorAll(".chip[data-sc]").forEach((chip) =>
+  chip.addEventListener("click", () => runScenario(chip.dataset.sc)));
+
+$("queueList").addEventListener("click", (ev) => {
+  const btn = ev.target.closest("[data-decide]");
+  if (!btn) return;
+  const item = btn.closest(".q-item");
+  const noteEl = item.querySelector("[data-note]");
+  btn.disabled = true;
+  submitReview(item.dataset.tx, btn.dataset.decide, noteEl);
+});
+
+$("refreshBtn").addEventListener("click", () => { loadAll(); toast("Refreshed"); });
+$("resetBtn").addEventListener("click", async () => {
+  try {
+    const out = await (await fetch("/admin/reset", { method: "POST" })).json();
+    toast(out.message || "Demo state reset", "success");
+    $("reportCard").hidden = true; $("pipelineCard").hidden = true;
+    loadAll();
+  } catch { toast("Reset failed", "error"); }
+});
+$("copyJsonBtn").addEventListener("click", async () => {
+  if (!lastData) return;
+  try { await navigator.clipboard.writeText(JSON.stringify(lastData, null, 2)); toast("Response JSON copied"); }
+  catch { toast("Copy failed", "error"); }
+});
+
+/* ---------- init ---------- */
+$("tsHint").textContent = "timestamps are epoch seconds (UTC)";
+$("userIdHint").textContent = "manual scores use a fresh user id each click — velocity builds within a session";
+loadAll();
+const params = new URLSearchParams(location.search);
+const preset = params.get("run");
+const reviewAction = params.get("review");
+
+async function autoReview() {
+  if (!reviewAction || !lastData?.tx_id) return;
+  for (let a = 0; a < 20; a++) {
+    await new Promise((r) => setTimeout(r, 500));
+    try {
+      const res = await fetch("/review", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tx_id: Number(lastData.tx_id), analyst: "a.chen@bank.com",
+                               decision: reviewAction.toUpperCase(), note: "confirmed against known fraud pattern" }),
+      });
+      const out = await res.json();
+      if (res.ok && out.ok) {
+        toast(`Override recorded: #${lastData.tx_id} ${reviewAction.toUpperCase()} by a.chen@bank.com`, "success");
+        loadAll();
+        return;
+      }
+      if (res.status === 409) return;
+    } catch {}
+  }
+}
+
+if (preset) runScenario(preset).then(autoReview);
+</script>
+</body>
+</html>
