@@ -1,0 +1,26 @@
+{"ts":"2025-09-08T14:12:01Z","src_ip":"203.0.113.7","dst_ip":"10.0.0.5","event":"auth_fail","user":"alex","proto":"ssh","msg":"Failed password"}
+{"ts":"2025-09-08T14:12:04Z","src_ip":"203.0.113.7","dst_ip":"10.0.0.5","event":"auth_fail","user":"alex","proto":"ssh","msg":"Failed password"}
+{"ts":"2025-09-08T14:12:29Z","src_ip":"203.0.113.7","dst_ip":"10.0.0.5","event":"auth_success","user":"alex","proto":"ssh","msg":"Accepted password"}
+{"ts":"2025-09-08T14:13:10Z","src_ip":"198.51.100.44","dst_ip":"10.0.0.8","event":"dns_query","qname":"updates-win-example[.]com"}
+{"ts":"2025-09-08T14:15:10Z","src_ip":"10.0.0.8","dst_ip":"198.51.100.42","event":"http_get","url":"http://198.51.100.42/payload.bin"}
+{"ts":"2025-09-08T14:20:02Z","src_ip":"10.0.0.8","dst_ip":"10.0.0.55","event":"smb_login_fail","user":"svc-backup"}
+{"ts":"2025-09-08T14:20:11Z","src_ip":"10.0.0.8","dst_ip":"10.0.0.55","event":"smb_login_fail","user":"svc-backup"}
+{"ts":"2025-09-08T14:23:10Z","src_ip":"198.51.100.9","dst_ip":"10.0.0.21","event":"http_get","url":"http://10.0.0.21/admin","user_agent":"sqlmap/1.7.11#stable (http://sqlmap.org)"}
+{"ts":"2025-09-08T14:24:02Z","src_ip":"10.0.0.33","dst_ip":"198.51.100.77","event":"dns_query","qname":"stage.evil-c2.duckdns.org"}
+{"ts":"2025-09-08T14:24:20Z","src_ip":"10.0.0.33","dst_ip":"198.51.100.77","event":"http_get","url":"http://198.51.100.77/beacon.bin","msg":"saved payload sha256=a3f5b1c9d2e4f67890b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3"}
+{"ts":"2025-09-08T14:26:00Z","src_ip":"203.0.113.99","dst_ip":"10.0.0.30","event":"tcp_conn","proto":"tcp","dst_port":22}
+{"ts":"2025-09-08T14:26:05Z","src_ip":"203.0.113.99","dst_ip":"10.0.0.31","event":"tcp_conn","proto":"tcp","dst_port":23}
+{"ts":"2025-09-08T14:26:10Z","src_ip":"203.0.113.99","dst_ip":"10.0.0.32","event":"tcp_conn","proto":"tcp","dst_port":80}
+{"ts":"2025-09-08T14:26:16Z","src_ip":"203.0.113.99","dst_ip":"10.0.0.33","event":"tcp_conn","proto":"tcp","dst_port":443}
+{"ts":"2025-09-08T14:26:22Z","src_ip":"203.0.113.99","dst_ip":"10.0.0.34","event":"tcp_conn","proto":"tcp","dst_port":445}
+{"ts":"2025-09-08T14:26:27Z","src_ip":"203.0.113.99","dst_ip":"10.0.0.35","event":"tcp_conn","proto":"tcp","dst_port":3389}
+{"ts":"2025-09-08T14:26:31Z","src_ip":"203.0.113.99","dst_ip":"10.0.0.36","event":"tcp_conn","proto":"tcp","dst_port":5900}
+{"ts":"2025-09-08T14:26:35Z","src_ip":"203.0.113.99","dst_ip":"10.0.0.37","event":"tcp_conn","proto":"tcp","dst_port":8080}
+{"ts":"2025-09-08T14:28:01Z","src_ip":"198.51.100.200","dst_ip":"10.0.0.5","event":"auth_fail","user":"root","proto":"ssh","msg":"Failed password for root"}
+{"ts":"2025-09-08T14:28:11Z","src_ip":"198.51.100.200","dst_ip":"10.0.0.5","event":"auth_fail","user":"admin","proto":"ssh","msg":"Failed password for admin"}
+{"ts":"2025-09-08T14:28:22Z","src_ip":"198.51.100.200","dst_ip":"10.0.0.5","event":"auth_fail","user":"oracle","proto":"ssh","msg":"Failed password for oracle"}
+{"ts":"2025-09-08T14:28:33Z","src_ip":"198.51.100.200","dst_ip":"10.0.0.5","event":"auth_fail","user":"postgres","proto":"ssh","msg":"Failed password for postgres"}
+{"ts":"2025-09-08T14:28:44Z","src_ip":"198.51.100.200","dst_ip":"10.0.0.5","event":"auth_fail","user":"guest","proto":"ssh","msg":"Failed password for guest"}
+{"ts":"2025-09-08T14:28:52Z","src_ip":"198.51.100.200","dst_ip":"10.0.0.5","event":"auth_fail","user":"test","proto":"ssh","msg":"Failed password for test"}
+{"ts":"2025-09-08T14:30:00Z","src_ip":"10.0.0.2","dst_ip":"10.0.0.5","event":"auth_success","user":"dana","proto":"ssh","msg":"Accepted password for dana"}
+{"ts":"2025-09-08T14:30:45Z","src_ip":"10.0.0.2","dst_ip":"151.101.1.140","event":"http_get","url":"https://assets-cdn.example.com/assets/app.js","user_agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}

@@ -1,0 +1,40 @@
+# ThreatLens — single-node production stack: app + optional TLS nginx.
+# Usage (from the deploy/ directory):
+#   cp .env.production.example .env   # then review the values
+#   docker compose up -d --build
+#   curl http://localhost:${APP_PORT:-8104}/health
+# TLS termination via the bundled nginx: docker compose --profile tls up -d
+
+name: threatlens
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    environment:
+      TL_DB_PATH: /data/threatlens.db
+      TL_DEDUP_WINDOW_S: ${TL_DEDUP_WINDOW_S:-600}
+      TL_ANOM_FAIL_SPIKE: ${TL_ANOM_FAIL_SPIKE:-6}
+      TL_SWEEP_MIN_TARGETS: ${TL_SWEEP_MIN_TARGETS:-8}
+      ENABLE_ADMIN_RESET: "false"
+    volumes:
+      - threatdata:/data
+    ports:
+      - "${APP_PORT:-8104}:8104"
+
+  nginx:
+    image: nginx:1.27-alpine
+    profiles: ["tls"]
+    restart: unless-stopped
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+    depends_on:
+      - app
+
+volumes:
+  threatdata:

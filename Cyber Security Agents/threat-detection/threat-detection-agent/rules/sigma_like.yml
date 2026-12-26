@@ -1,0 +1,58 @@
+# ThreatLens rule pack — Sigma-like detections (Lab 1: Threat Detection Agent)
+#
+# Conditions use author-friendly raw keys (event, proto, src_ip, user, qname, url, msg,
+# user_agent) which the engine maps onto the ECS-like event shape. Regex conditions are
+# suffixed _regex and evaluated with re.search. Rules flagged ignore_allowlist=true are
+# egress/outbound detections that must stay live even for allowlisted internal sources.
+- id: BRUTE_SSH_SUCCESS
+  title: "SSH brute force followed by success"
+  description: "Two or more SSH auth failures for the same source/destination/user inside 120s, then a successful login for the same tuple — probable credential compromise."
+  detect:
+    sequence:
+      - {event: auth_fail, proto: ssh, window_s: 120, count_gte: 2, same: [src_ip, dst_ip, user]}
+      - {event: auth_success, proto: ssh, window_s: 120, same: [src_ip, dst_ip, user]}
+  severity: high
+  tactics: [TA0006]       # Credential Access
+  techniques: [T1110]     # Brute Force
+
+- id: SUSPICIOUS_DNS
+  title: "Suspicious domain pattern"
+  description: "DNS lookups for domains blending update/win/payload tokens with defanged or direct .com patterns."
+  detect:
+    any:
+      - {event: dns_query, qname_regex: "(?i)(update|win|payload).*(?:\\[\\.\\]|\\.)com"}
+  severity: medium
+  tactics: [TA0011]       # Command and Control
+  techniques: [T1071.004] # Application Layer Protocol: DNS
+
+- id: DIRECT_IP_DOWNLOAD
+  title: "Direct HTTP download via raw IP"
+  description: "HTTP GET addressed by bare IP with a path — classic malware staging that bypasses DNS reputation."
+  detect:
+    all:
+      - {event: http_get, url_regex: "^http://\\d+\\.\\d+\\.\\d+\\.\\d+/.+"}
+  severity: medium
+  tactics: [TA0011]
+  techniques: [T1105]     # Ingress Tool Transfer
+  ignore_allowlist: true  # egress staging from internal hosts must not be muted by the internal allowlist
+
+- id: WEB_SCAN_UA
+  title: "Web scanning tool user-agent"
+  description: "Well-known scanner tooling (sqlmap, nikto, nmap, gobuster, ...) hitting the web tier."
+  detect:
+    any:
+      - {event: http_get, user_agent_regex: "(?i)(sqlmap|nikto|nmap|gobuster|masscan|dirbuster|wpscan)"}
+  severity: medium
+  tactics: [TA0043]       # Reconnaissance
+  techniques: [T1595.002] # Vulnerability Scanning
+
+- id: DYN_DNS_C2
+  title: "Dynamic-DNS C2 channel"
+  description: "DNS traffic to dynamic-DNS zones commonly abused as low-cost command-and-control infrastructure."
+  detect:
+    any:
+      - {event: dns_query, qname_regex: "(?i)\\.(duckdns|no-ip|ddns|changeip|zapto|dynu)\\.(com|net|org|io)"}
+  severity: high
+  tactics: [TA0011]
+  techniques: [T1071.004]
+  ignore_allowlist: true  # C2 callbacks originate from internal hosts by definition

@@ -1,0 +1,12 @@
+# ThreatLens noise control — base suppression file (runtime additions live in the store).
+# Entries expire automatically once the expires date (YYYY-MM-DD) has passed.
+suppress:
+  - id: "NOISY_BACKUP_SMB"
+    when: {event: "smb_login_fail", user: "svc-backup"}
+    reason: "Known flaky backup account — legacy job logs failed logons every cycle"
+    expires: "2027-06-30"
+
+# Alerts whose source IP sits inside these CIDRs are muted unless the rule
+# sets ignore_allowlist: true (egress/C2 detections stay live by design).
+allow_ip:
+  - "10.0.0.0/8"

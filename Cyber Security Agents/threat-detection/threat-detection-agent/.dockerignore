@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.git/
+.env
+*.db
+*.db-wal
+*.db-shm
+docs/
+DEPLOYMENT.md
+README.md
